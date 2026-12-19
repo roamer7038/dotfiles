@@ -161,7 +161,8 @@ This script will:
   4. Install Vim plugins
   5. Install Claude Code and configure its hooks and status line
   6. Install anyenv and bun
-  7. Check the result (make doctor)
+  7. Set the default GOPATH to ~/.go (~/.config/go/env)
+  8. Check the result (make doctor)
 
 sudo asks for your password once.
 
@@ -286,6 +287,32 @@ install_extra_tools() {
   make -C "$DOTFILES_DIR" bun
 }
 
+# 環境変数を読まない非対話シェルでも go が ~/go を作らないよう、
+# Go 自身の設定ファイル（go env -w の書き込み先）に既定値を置く。
+# Go が未導入でも書けるよう直接書き込み、既に設定済みのキーは変えない。
+# goenv は GOPATH をバージョンごとに環境変数で渡し、そちらが優先される。
+configure_go_env() {
+  log_step "Configuring the default GOPATH"
+
+  local env_file="${XDG_CONFIG_HOME:-$HOME/.config}/go/env"
+  local key value
+  mkdir -p "$(dirname "$env_file")"
+
+  for key in GOPATH GOBIN; do
+    case "$key" in
+    GOPATH) value="$HOME/.go" ;;
+    GOBIN) value="$HOME/.go/bin" ;;
+    esac
+
+    if grep -q "^$key=" "$env_file" 2>/dev/null; then
+      log_skip "$key already set in $env_file"
+    else
+      echo "$key=$value" >>"$env_file"
+      log_ok "$key=$value"
+    fi
+  done
+}
+
 run_doctor() {
   log_step "Checking the result (make doctor)"
   # 警告があっても失敗扱いにしない
@@ -344,6 +371,7 @@ main() {
   install_claude_settings
 
   install_extra_tools
+  configure_go_env
   run_doctor
 
   print_next_steps
