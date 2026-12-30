@@ -28,12 +28,19 @@ fi
 
 log_info "Running the official install script..."
 
-# 公式インストーラは PATH 上に bun が無いときだけ、シェルの設定ファイルへ
-# PATH と補完の読み込みを追記する。~/.bashrc と ~/.zshrc はリポジトリへの
-# リンクなので、追記されるとリポジトリが汚れる。展開先を先に PATH へ通し、
-# 追記の分岐へ入らせない。
+# ~/.bashrc と ~/.zshrc はリポジトリへのリンクなので、追記されるとリポジトリが
+# 汚れる。追記は2か所で起きる。
+# - 公式インストーラは PATH 上に bun が無いときだけ PATH の設定を追記する。
+#   展開先を先に PATH へ通し、この分岐へ入らせない。
+# - インストーラが呼ぶ bun completions は $ZDOTDIR/.zshrc（未設定なら ~/.zshrc）
+#   へ補完の読み込みを追記する。追記先を一時ディレクトリへ逸らす。
+#   $ZDOTDIR/.zshrc が無いと ~/.zshrc へ戻るので、空のファイルを置いておく。
+#   補完は .zshrc が $BUN_INSTALL/_bun を読み込む。
 export PATH="$HOME/.bun/bin:$PATH"
-curl -fsSL https://bun.sh/install | bash
+zdotdir=$(mktemp -d)
+trap 'rm -rf "$zdotdir"' EXIT
+: >"$zdotdir/.zshrc"
+curl -fsSL https://bun.sh/install | ZDOTDIR="$zdotdir" bash
 
 log_ok "bun installation complete"
 echo

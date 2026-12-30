@@ -150,7 +150,16 @@ update_bun() {
     return 0
   fi
 
-  if "$bun" upgrade; then
+  # bun upgrade が ~/.zshrc（リポジトリへのリンク）へ補完の読み込みを追記
+  # しないよう、追記先を一時ディレクトリへ逸らす。$ZDOTDIR/.zshrc が無いと
+  # ~/.zshrc へ戻るので、空のファイルを置いておく。補完は .zshrc が読み込む
+  local zdotdir rc=0
+  zdotdir=$(mktemp -d)
+  : >"$zdotdir/.zshrc"
+  ZDOTDIR="$zdotdir" "$bun" upgrade || rc=$?
+  rm -rf "$zdotdir"
+
+  if [ "$rc" -eq 0 ]; then
     log_ok "bun: updated"
   else
     log_warn "bun: update failed"
